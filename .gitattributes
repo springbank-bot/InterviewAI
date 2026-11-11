@@ -1,0 +1,13 @@
+/mvnw text eol=lf
+*.cmd text eol=crlf
+
+# 自动识别文本文件并统一处理
+* text=auto
+
+# 强制 shell 脚本在仓库和工作区都使用 LF
+*.sh text eol=lf
+mvnw text eol=lf
+
+# 强制 Windows 批处理文件使用 CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
