@@ -7,7 +7,6 @@
 -- ============================================================
 
 -- 安全边界：不删除已有数据库；已有业务表时 CREATE TABLE 报错，不能作为升级脚本。
--- 已有库的增量升级由项目中 SchemaMigration / EmailEncryptionMigration 负责。
 SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS interview_ai DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE interview_ai;
@@ -321,7 +320,7 @@ DELIMITER ;
 -- ------------------------------------------------------------
 -- 11. v_ai_call_summary AI 调用汇总视图
 -- 将管理员统计所需的聚合逻辑集中在数据库层，避免接口重复编写聚合 SQL。
--- 视图不保存数据，统计结果始终来自最新的 ai_call_log 明细。
+-- 把一次 SSE 流式请求变成可读的时间线，让“哪里慢、哪里断、谁的问题”能被快速定位
 -- ------------------------------------------------------------
 CREATE OR REPLACE VIEW v_ai_call_summary AS
 SELECT

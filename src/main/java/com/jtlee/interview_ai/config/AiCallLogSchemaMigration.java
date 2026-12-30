@@ -42,6 +42,45 @@ public class AiCallLogSchemaMigration implements ApplicationRunner {
             addIfMissing(sql, columns, "duration_ms", "BIGINT NULL");
             addIfMissing(sql, columns, "error_message", "VARCHAR(1000) NULL");
             addIfMissing(sql, columns, "created_at", "DATETIME NULL");
+
+            backfillLegacyColumns(sql, columns);
+            relaxLegacyRequiredColumns(connection, sql, columns);
+        }
+    }
+
+    private void backfillLegacyColumns(Statement sql, Set<String> columns) throws SQLException {
+        copyIfPresent(sql, columns, "operation", "call_type");
+        copyIfPresent(sql, columns, "model", "model_name");
+        copyIfPresent(sql, columns, "prompt_tokens", "request_tokens");
+        copyIfPresent(sql, columns, "completion_tokens", "response_tokens");
+        copyIfPresent(sql, columns, "duration_ms", "duration");
+
+        if (columns.contains("total_tokens")
+                && columns.contains("request_tokens")
+                && columns.contains("response_tokens")) {
+            sql.executeUpdate("UPDATE ai_call_log SET total_tokens = " +
+                    "COALESCE(total_tokens, COALESCE(request_tokens, 0) + COALESCE(response_tokens, 0))");
+        }
+    }
+
+    private void copyIfPresent(Statement sql, Set<String> columns, String target, String legacy)
+            throws SQLException {
+        if (columns.contains(target) && columns.contains(legacy)) {
+            sql.executeUpdate("UPDATE ai_call_log SET " + target +
+                    " = COALESCE(" + target + ", " + legacy + ")");
+        }
+    }
+
+    private void relaxLegacyRequiredColumns(Connection connection, Statement sql, Set<String> columns)
+            throws SQLException {
+        if (!columns.contains("call_type")) return;
+
+        String database = connection.getMetaData().getDatabaseProductName().toLowerCase();
+        if (database.contains("mysql")) {
+            sql.executeUpdate("ALTER TABLE ai_call_log MODIFY call_type VARCHAR(30) NULL");
+            sql.executeUpdate("ALTER TABLE ai_call_log MODIFY error_message VARCHAR(1000) NULL");
+        } else if (database.contains("h2")) {
+            sql.executeUpdate("ALTER TABLE ai_call_log ALTER COLUMN call_type DROP NOT NULL");
         }
     }
     private String findTable(Connection c, String expected) throws SQLException {
@@ -51,6 +90,9 @@ public class AiCallLogSchemaMigration implements ApplicationRunner {
         return null;
     }
     private void addIfMissing(Statement sql, Set<String> columns, String name, String definition) throws SQLException {
-        if (!columns.contains(name)) sql.executeUpdate("ALTER TABLE ai_call_log ADD COLUMN " + name + " " + definition);
+        if (!columns.contains(name)) {
+            sql.executeUpdate("ALTER TABLE ai_call_log ADD COLUMN " + name + " " + definition);
+            columns.add(name);
+        }
     }
 }
